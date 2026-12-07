@@ -1,0 +1,18 @@
+package vn.arrowhelper;
+import android.app.*;import android.os.*;import android.content.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.provider.Settings;import android.view.*;import android.widget.*;
+public class MainActivity extends Activity {
+ static final int REQUEST=41; TextView state; EditText top,bottom,delay;
+ @Override public void onCreate(Bundle b){super.onCreate(b);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,32,24,24);ScrollView scroll=new ScrollView(this);scroll.addView(l);setContentView(scroll);
+ TextView title=new TextView(this);title.setText("Arrows Helper");title.setTextSize(26);l.addView(title);state=new TextView(this);l.addView(state);
+ add(l,"1. Cấp quyền CLICK (Trợ năng)",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+ add(l,"2. Cấp quyền FLOAT (Thanh nổi)",()->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
+ TextView note=new TextView(this);note.setText("3. START: cho phép ghi màn hình, rồi mở game. Kéo thanh nổi ra ngoài vùng mũi tên. Bấm ▶ để chạy, ■ để dừng, × để đóng. Tool chỉ click khi game Arrows Go! ở tiền cảnh. Không tự bấm quảng cáo hoặc nút sang màn.");l.addView(note);
+ top=field(l,"Biên trên vùng chơi (%)","20");bottom=field(l,"Biên dưới vùng chơi (%)","87");delay=field(l,"Chờ sau mỗi click (ms)","450");
+ add(l,"START — mở thanh nổi",()->{if(ClickService.instance==null||!Settings.canDrawOverlays(this)){Toast.makeText(this,"Cần cấp đủ CLICK và FLOAT",Toast.LENGTH_LONG).show();return;}try{int a=Integer.parseInt(top.getText().toString()),z=Integer.parseInt(bottom.getText().toString()),d=Integer.parseInt(delay.getText().toString());if(a<10||z>95||z-a<30||d<250||d>3000)throw new Exception();if(CaptureService.active){Toast.makeText(this,"Hãy đóng thanh nổi cũ trước",0).show();return;}getPreferences(0).edit().putInt("top",a).putInt("bottom",z).putInt("delay",d).apply();MediaProjectionManager m=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);startActivityForResult(m.createScreenCaptureIntent(),REQUEST);}catch(Exception e){Toast.makeText(this,"Thông số vùng chơi/thời gian không hợp lệ",1).show();}});
+ add(l,"Mở game Arrows Go!",()->{Intent i=getPackageManager().getLaunchIntentForPackage(ClickService.GAME);if(i!=null)startActivity(i);else Toast.makeText(this,"Chưa cài game",0).show();});
+ add(l,"Đóng tool",()->stopService(new Intent(this,CaptureService.class))); }
+ private EditText field(LinearLayout l,String label,String value){TextView t=new TextView(this);t.setText(label);l.addView(t);EditText e=new EditText(this);e.setInputType(2);e.setText(value);l.addView(e);return e;}
+ private void add(LinearLayout l,String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setOnClickListener(v->r.run());l.addView(b);}
+ @Override public void onResume(){super.onResume();if(state!=null)state.setText("CLICK: "+(ClickService.instance!=null?"Đã cấp":"Chưa cấp")+" | FLOAT: "+(Settings.canDrawOverlays(this)?"Đã cấp":"Chưa cấp"));}
+ @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==REQUEST&&result==RESULT_OK&&data!=null){Intent i=new Intent(this,CaptureService.class);i.putExtra("result",result);i.putExtra("data",data);i.putExtra("top",getPreferences(0).getInt("top",20));i.putExtra("bottom",getPreferences(0).getInt("bottom",87));i.putExtra("delay",getPreferences(0).getInt("delay",450));startForegroundService(i);Intent g=getPackageManager().getLaunchIntentForPackage(ClickService.GAME);if(g!=null)startActivity(g);}}
+}
